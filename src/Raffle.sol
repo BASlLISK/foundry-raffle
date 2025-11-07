@@ -23,12 +23,8 @@
 
 pragma solidity ^0.8.19;
 
-import {
-    VRFConsumerBaseV2Plus
-} from "@chainlink/contracts/src/v0.8/vrf/dev/VRFConsumerBaseV2Plus.sol";
-import {
-    VRFV2PlusClient
-} from "@chainlink/contracts/src/v0.8/vrf/dev/libraries/VRFV2PlusClient.sol";
+import {VRFConsumerBaseV2Plus} from "@chainlink/contracts/src/v0.8/vrf/dev/VRFConsumerBaseV2Plus.sol";
+import {VRFV2PlusClient} from "@chainlink/contracts/src/v0.8/vrf/dev/libraries/VRFV2PlusClient.sol";
 
 /**
  * @title A sample Raffle contract
@@ -40,11 +36,7 @@ contract Raffle is VRFConsumerBaseV2Plus {
     error Raffle__SendMoreEthToEnterRaffle();
     error Raffle__TransferFailed();
     error Raffle__RaffleNotOpen();
-    error Raffle__UpkeepNotNeeded(
-        uint256 currentBalance,
-        uint256 numPlayers,
-        uint256 raffleState
-    );
+    error Raffle__UpkeepNotNeeded(uint256 currentBalance, uint256 numPlayers, uint256 raffleState);
 
     enum RaffleState {
         OPEN,
@@ -100,9 +92,7 @@ contract Raffle is VRFConsumerBaseV2Plus {
     }
 
     // This function is called by the Chainlink Keeper Network
-    function checkUpkeep(
-        bytes memory
-    ) public view returns (bool upkeepNeeded, bytes memory) {
+    function checkUpkeep(bytes memory) public view returns (bool upkeepNeeded, bytes memory) {
         bool timeHasPassed = (block.timestamp - sLastTimeStamp) > I_INTERVAL;
         bool isOpen = (sRaffleState == RaffleState.OPEN);
         bool hasPlayers = sPlayers.length > 0;
@@ -116,29 +106,24 @@ contract Raffle is VRFConsumerBaseV2Plus {
     // 3. Be automatically called
     function performUpkeep(bytes calldata) external {
         // check to see if enough time has passed
-        (bool upkeepNeeded, ) = checkUpkeep("");
+        (bool upkeepNeeded,) = checkUpkeep("");
         if (!upkeepNeeded) {
-            revert Raffle__UpkeepNotNeeded(
-                address(this).balance,
-                sPlayers.length,
-                uint256(sRaffleState)
-            );
+            revert Raffle__UpkeepNotNeeded(address(this).balance, sPlayers.length, uint256(sRaffleState));
         }
 
         sRaffleState = RaffleState.CALCULATING;
 
-        VRFV2PlusClient.RandomWordsRequest memory request = VRFV2PlusClient
-            .RandomWordsRequest({
-                keyHash: I_KEYHASH,
-                subId: I_SUBSCRIPTION_ID,
-                requestConfirmations: REQUEST_CONFIRMATIONS,
-                callbackGasLimit: I_CALLBACK_GAS_LIMIT,
-                numWords: NUM_WORDS,
-                extraArgs: VRFV2PlusClient._argsToBytes(
-                    // Set nativePayment to true to pay with chain native token (e.g., ETH) instead of LINK
-                    VRFV2PlusClient.ExtraArgsV1({nativePayment: false})
-                )
-            });
+        VRFV2PlusClient.RandomWordsRequest memory request = VRFV2PlusClient.RandomWordsRequest({
+            keyHash: I_KEYHASH,
+            subId: I_SUBSCRIPTION_ID,
+            requestConfirmations: REQUEST_CONFIRMATIONS,
+            callbackGasLimit: I_CALLBACK_GAS_LIMIT,
+            numWords: NUM_WORDS,
+            extraArgs: VRFV2PlusClient._argsToBytes(
+                // Set nativePayment to true to pay with chain native token (e.g., ETH) instead of LINK
+                VRFV2PlusClient.ExtraArgsV1({nativePayment: false})
+            )
+        });
         uint256 requestId = s_vrfCoordinator.requestRandomWords(request);
 
         //Technically redundant since vrfCoordinator already emits requestID but will make tests easier
@@ -146,9 +131,14 @@ contract Raffle is VRFConsumerBaseV2Plus {
     }
 
     function fulfillRandomWords(
-        uint256 /*requestId*/,
+        uint256,
+        /*requestId*/
         uint256[] calldata randomWords
-    ) internal virtual override {
+    )
+        internal
+        virtual
+        override
+    {
         //Checks
         //Effects (Internal Contract State Changes)
         uint256 indexOfWinner = randomWords[0] % sPlayers.length;
@@ -160,7 +150,7 @@ contract Raffle is VRFConsumerBaseV2Plus {
         emit WinnerPicked(sRecentWinner);
 
         //Interactions (External Contract Interactions)
-        (bool success, ) = recentWinner.call{value: address(this).balance}("");
+        (bool success,) = recentWinner.call{value: address(this).balance}("");
         if (!success) {
             revert Raffle__TransferFailed();
         }
